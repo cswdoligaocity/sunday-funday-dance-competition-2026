@@ -26,6 +26,8 @@ export default function Admin() {
   const [status, setStatus] = useState('All')
   const [locality, setLocality] = useState('All')
   const [statusDraft, setStatusDraft] = useState('')
+  const [mechanics, setMechanics] = useState('')
+  const [mechanicsBusy, setMechanicsBusy] = useState(false)
 
   useEffect(() => {
     if (!supabase) { setError('Supabase environment variables are not configured.'); setAuthLoading(false); return }
@@ -52,6 +54,23 @@ export default function Admin() {
   }, [session])
 
   useEffect(() => { loadApplications() }, [loadApplications])
+
+  useEffect(() => {
+    if (!supabase || !session) return
+    supabase.from('competition_mechanics').select('content').eq('id', 1).maybeSingle().then(({ data, error: e }) => {
+      if (e) setError(e.message)
+      else if (data?.content) setMechanics(data.content)
+    })
+  }, [session])
+
+  async function saveMechanics() {
+    if (!mechanics.trim()) { setError('Mechanics cannot be empty.'); return }
+    setMechanicsBusy(true); setError(''); setNotice('')
+    const { error: e } = await supabase.from('competition_mechanics').upsert({ id: 1, content: mechanics.trim(), updated_at: new Date().toISOString() })
+    if (e) setError(e.message)
+    else setNotice('Competition mechanics updated. The registration pop-up will show the latest version.')
+    setMechanicsBusy(false)
+  }
 
   const localities = useMemo(() => ['All', ...new Set(apps.map(a => a.city_municipality).filter(Boolean).sort())], [apps])
   const filtered = useMemo(() => {
@@ -94,6 +113,11 @@ export default function Admin() {
     <main className="admin-main"><div className="admin-heading"><div><small>REGISTRATION MANAGEMENT</small><h1>Competition Dashboard</h1><p>Review registrations and participant details.</p></div><button className="admin-export" onClick={exportCsv}><Download size={16}/> Export filtered CSV</button></div>
       <div className="admin-stats"><div><span><ClipboardList/></span><small>Total applications</small><strong>{counts.total}</strong></div><div><span><Clock3/></span><small>Pending</small><strong>{counts.pending}</strong></div><div><span><Users/></span><small>Under review</small><strong>{counts.review}</strong></div><div><span><CheckCircle2/></span><small>Qualified / Confirmed</small><strong>{counts.qualified}</strong></div></div>
       {error&&<div className="admin-error admin-alert">{error}</div>}{notice&&<div className="admin-notice">{notice}</div>}
+      <section className="admin-mechanics-editor">
+        <div><small>PUBLIC REGISTRATION NOTICE</small><h2>Edit Competition Mechanics</h2><p>Changes saved here will appear in the required pop-up before applicants can enter registration details.</p></div>
+        <textarea className="admin-mechanics-textarea" value={mechanics} onChange={e => setMechanics(e.target.value)} placeholder="Enter the official competition mechanics…" rows={18} />
+        <div className="admin-mechanics-actions"><small>Use clear headings and numbered rules. Applicants must click OK to proceed.</small><button className="admin-primary" onClick={saveMechanics} disabled={mechanicsBusy}>{mechanicsBusy ? 'Saving…' : 'Save and publish mechanics'}</button></div>
+      </section>
       <section className="admin-workspace"><div className="admin-list-panel"><div className="admin-list-title"><div><h2>Applications</h2><small>{filtered.length} matching records</small></div><button className="admin-icon-button" onClick={()=>{setSearch('');setCategory('All');setStatus('All');setLocality('All')}} title="Clear filters"><X size={16}/></button></div>
         <div className="admin-search"><Search size={16}/><input placeholder="Search reference, team, leader, email…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
         <div className="admin-filters"><select value={category} onChange={e=>setCategory(e.target.value)}><option>All</option>{['Hip-Hop Competition','TikTok Mashup Dance Competition'].map(x=><option key={x}>{x}</option>)}</select><select value={status} onChange={e=>setStatus(e.target.value)}><option>All</option>{STATUSES.map(x=><option key={x}>{x}</option>)}</select><select value={locality} onChange={e=>setLocality(e.target.value)}>{localities.map(x=><option key={x}>{x}</option>)}</select></div>

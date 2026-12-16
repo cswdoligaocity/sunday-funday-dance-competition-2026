@@ -25,3 +25,13 @@ Do not add a `CNAME` file under `public/`; the workflow creates it at the publis
 3. Run `npm install`.
 4. Run `npm run dev`.
 5. Run `npm run build` to verify a production build.
+
+## Competition mechanics pop-up and admin editing
+
+1. In Supabase Dashboard, open **SQL Editor**.
+2. Open `supabase-competition-mechanics.sql` from this project, copy all its contents, paste into SQL Editor, and run it once.
+3. Deploy the updated project to GitHub Pages.
+4. Applicants will see the official mechanics in a pop-up before the registration fields. They must click **OK — I HAVE READ THE MECHANICS** to proceed.
+5. Admins can sign in, edit the mechanics in **Edit Competition Mechanics**, and click **Save and publish mechanics**. The updated text is then shown to new visitors in the registration pop-up.
+
+The mechanics are stored in Supabase table `competition_mechanics`. Public visitors have read-only access; insert/update access is restricted by `public.is_competition_admin()`.
