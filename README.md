@@ -1,6 +1,6 @@
 # Sunday Funday Dance Competition 2026
 
-React + Vite + Supabase registration portal with an authenticated competition admin dashboard and three-step registration form for Hip-Hop and TikTok Mashup Dance.
+React + Vite + Supabase registration portal with an authenticated competition admin dashboard and three-step registration form for Hip-Hop and TikTok Mashup Dance. Each group must have exactly 10 members: exactly 2 members aged 7–12 and the remaining 8 aged 13 or older.
 
 ## Published URLs
 
