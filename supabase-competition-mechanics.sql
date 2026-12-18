@@ -82,21 +82,6 @@ JUDGING CRITERIA – TIKTOK MASHUP
 • Costume and Presentation – 10%
 TOTAL: 100%
 
-IV. DANCESPORT COMPETITION
-1. Each entry shall consist of exactly two (2) dancers forming a dance pair.
-2. The pair shall present a coordinated dancesport routine demonstrating rhythm, technique, partnership, timing, and floor presentation.
-3. Music, costumes, choreography, and movements must be appropriate for a family-friendly public event.
-4. Costumes and footwear must be safe and suitable for the performance surface.
-5. Dangerous lifts, unsafe stunts, or movements that may cause injury are not allowed.
-
-JUDGING CRITERIA – DANCESPORT
-• Technique, Posture, and Footwork – 30%
-• Timing, Rhythm, and Musicality – 25%
-• Partnering and Coordination – 20%
-• Performance Quality and Floorcraft – 15%
-• Costume and Presentation – 10%
-TOTAL: 100%
-
 V. DISQUALIFICATION AND PENALTIES
 A group may be disqualified or penalized for false or misleading information, failure to meet the membership or age requirements, participation of ineligible members, inappropriate music/choreography/costumes, failure to follow official instructions, or misconduct and unsportsmanlike behavior.
 
