@@ -19,7 +19,6 @@ export default function Admin() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [apps, setApps] = useState([])
-  const [participants, setParticipants] = useState([])
   const [selectedId, setSelectedId] = useState('')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
@@ -43,12 +42,6 @@ export default function Admin() {
     if (e) { setError(e.message); setBusy(false); return }
     const rows = data || []
     setApps(rows)
-    if (rows.length) {
-      const ids = rows.map(row => row.id)
-      const { data: people, error: pe } = await supabase.from('participants').select('*').in('application_id', ids).order('created_at')
-      if (pe) setError(pe.message)
-      else setParticipants(people || [])
-    } else setParticipants([])
     setSelectedId(current => rows.some(row => row.id === current) ? current : (rows[0]?.id || ''))
     setBusy(false)
   }, [session])
@@ -81,7 +74,6 @@ export default function Admin() {
       && (!term || [a.reference_number, a.team_name, a.representative_name, a.email, a.barangay, a.city_municipality].some(v => String(v || '').toLowerCase().includes(term))))
   }, [apps, search, category, status, locality])
   const selected = apps.find(a => a.id === selectedId)
-  const selectedPeople = participants.filter(p => p.application_id === selectedId)
   const counts = useMemo(() => ({ total: apps.length, pending: apps.filter(a => a.status === 'Pending').length, review: apps.filter(a => a.status === 'Under Review').length, qualified: apps.filter(a => a.status === 'Qualified' || a.status === 'Confirmed').length }), [apps])
 
   async function signIn(e) {
@@ -90,7 +82,7 @@ export default function Admin() {
     if (e2) setError(e2.message)
     setBusy(false)
   }
-  async function signOut() { await supabase.auth.signOut(); setApps([]); setParticipants([]); setSelectedId('') }
+  async function signOut() { await supabase.auth.signOut(); setApps([]); setSelectedId('') }
   async function updateStatus() {
     if (!selected || !STATUSES.includes(statusDraft)) return
     setBusy(true); setError(''); setNotice('')
@@ -100,8 +92,8 @@ export default function Admin() {
     setBusy(false)
   }
   function exportCsv() {
-    const headers = ['Reference Number','Team Name','Category','Status','Group Leader','Contact Number','Email','City/Municipality','Barangay','Participant Count','Created At']
-    const lines = filtered.map(a => [a.reference_number,a.team_name,a.category,a.status,a.representative_name,a.contact_number,a.email,a.city_municipality,a.barangay,participants.filter(p=>p.application_id===a.id).length,a.created_at].map(esc).join(','))
+    const headers = ['Reference Number','Team Name','Category','Status','Group Leader','Contact Number','Email','City/Municipality','Barangay','Declared Group Size','Created At']
+    const lines = filtered.map(a => [a.reference_number,a.team_name,a.category,a.status,a.representative_name,a.contact_number,a.email,a.city_municipality,a.barangay,10,a.created_at].map(esc).join(','))
     const blob = new Blob([[headers.map(esc).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = 'sunday-funday-applications.csv'; link.click(); URL.revokeObjectURL(url)
   }
@@ -110,7 +102,7 @@ export default function Admin() {
   if (!session) return <div className="admin-shell"><div className="admin-login-wrap"><a className="admin-back" href="#"><ArrowLeft size={16}/> Back to registration</a><form className="admin-login" onSubmit={signIn}><div className="admin-mark"><ShieldCheck size={25}/></div><small> SUNDAY FUNDAY 2026 </small><h1>Admin Portal</h1><p>Sign in using your authorized Supabase admin account.</p><label>Email address<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<div className="admin-error">{error}</div>}<button className="admin-primary" disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button><small className="admin-security">Only accounts listed in the competition admin access table can view applications.</small></form></div></div>
 
   return <div className="admin-shell"><header className="admin-header"><a href="#" className="admin-brand"><img src={`${import.meta.env.BASE_URL}logo.png`} alt="City Government of Ligao"/><span><b>CITY GOVERNMENT OF LIGAO</b><small>SUNDAY FUNDAY 2026 · ADMIN</small></span></a><div className="admin-header-actions"><button onClick={loadApplications} disabled={busy}><RefreshCw size={15}/> Refresh</button><button onClick={signOut}><LogOut size={15}/> Sign out</button></div></header>
-    <main className="admin-main"><div className="admin-heading"><div><small>REGISTRATION MANAGEMENT</small><h1>Competition Dashboard</h1><p>Review registrations and participant details.</p></div><button className="admin-export" onClick={exportCsv}><Download size={16}/> Export filtered CSV</button></div>
+    <main className="admin-main"><div className="admin-heading"><div><small>REGISTRATION MANAGEMENT</small><h1>Competition Dashboard</h1><p>Review group registrations and eligibility declarations.</p></div><button className="admin-export" onClick={exportCsv}><Download size={16}/> Export filtered CSV</button></div>
       <div className="admin-stats"><div><span><ClipboardList/></span><small>Total applications</small><strong>{counts.total}</strong></div><div><span><Clock3/></span><small>Pending</small><strong>{counts.pending}</strong></div><div><span><Users/></span><small>Under review</small><strong>{counts.review}</strong></div><div><span><CheckCircle2/></span><small>Qualified / Confirmed</small><strong>{counts.qualified}</strong></div></div>
       {error&&<div className="admin-error admin-alert">{error}</div>}{notice&&<div className="admin-notice">{notice}</div>}
       <section className="admin-mechanics-editor">
@@ -125,7 +117,7 @@ export default function Admin() {
       </div>
       <div className="admin-detail-panel">{selected?<><div className="admin-detail-head"><div><small>APPLICATION DETAILS</small><h2>{selected.team_name}</h2><p>{selected.reference_number}</p></div><span className={`status-pill status-${selected.status.toLowerCase().replaceAll(' ','-')}`}>{selected.status}</span></div><div className="admin-detail-grid"><div><small>Category</small><b>{selected.category}</b></div><div><small>Submitted</small><b>{fmt(selected.created_at)}</b></div><div><small>Group Leader</small><b>{selected.representative_name}</b></div><div><small>Contact</small><b>{selected.contact_number}</b></div><div><small>Email</small><b>{selected.email}</b></div><div><small>Location</small><b>{[selected.barangay,selected.city_municipality,selected.province].filter(Boolean).join(', ') || '—'}</b></div></div>
         <div className="admin-consents"><b>Declarations</b><span>Eligibility confirmed: {selected.eligibility_confirmed?'Yes':'No'}</span><span>Previous champion: {selected.previous_champion?'Yes':'No'}</span><span>Guardian consent: {selected.guardian_consent?'Yes':'No'}</span><span>Privacy acknowledged: {selected.privacy_acknowledged?'Yes':'No'}</span><span>Photo/video consent: {selected.photo_video_consent?'Yes':'No'}</span></div>
-        <div className="admin-participants"><div className="admin-section-title"><b>Participants</b><small>{selectedPeople.length} listed</small></div><div className="admin-table-wrap"><table><thead><tr><th>Name</th><th>Birth date</th><th>City / Municipality</th><th>Barangay</th></tr></thead><tbody>{selectedPeople.map(p=><tr key={p.id}><td>{p.full_name}</td><td>{p.birth_date}</td><td>{p.city_municipality}</td><td>{p.barangay}</td></tr>)}</tbody></table></div></div>
+        <div className="admin-consents"><b>Group eligibility declaration</b><span>Declared group size: 10 members</span><span>Minimum age: 7 years old</span><span>Required age composition: at least 2 members aged 7–12</span><span>Other members: 7 years old or older; no upper age limit</span></div>
         <div className="admin-status-control"><label>Update application status<select value={statusDraft || selected.status} onChange={e=>setStatusDraft(e.target.value)}>{STATUSES.map(x=><option key={x}>{x}</option>)}</select></label><button className="admin-primary" disabled={busy||!statusDraft||statusDraft===selected.status} onClick={updateStatus}>{busy?'Saving…':'Save status'}</button></div>
       </>:<div className="admin-empty">Select an application to view its details.</div>}</div></section>
       <p className="admin-footnote">Access is controlled by Supabase authentication and the competition admin authorization function. Status changes are saved directly to the database.</p>

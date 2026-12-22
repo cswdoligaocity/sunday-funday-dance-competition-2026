@@ -35,3 +35,16 @@ Do not add a `CNAME` file under `public/`; the workflow creates it at the publis
 5. Admins can sign in, edit the mechanics in **Edit Competition Mechanics**, and click **Save and publish mechanics**. The updated text is then shown to new visitors in the registration pop-up.
 
 The mechanics are stored in Supabase table `competition_mechanics`. Public visitors have read-only access; insert/update access is restricted by `public.is_competition_admin()`.
+
+
+## Registration form update: group information only
+
+The public form now has two steps: Group Information and Review & Consent. It no longer asks applicants to add individual member names, birth dates, or addresses. Applicants declare that the group has exactly 10 members, all are at least 7 years old, and at least 2 are aged 7–12. The remaining members may also be 7–12 or older; there is no upper age limit.
+
+IMPORTANT BACKEND NOTE: The frontend sends `member_count`, `minimum_age`, and `minimum_members_age_7_12` in the RPC payload and no longer sends a `participants` array. The existing Supabase `submit_competition_application(jsonb)` function may still require a 10-row `participants` array. Before deploying this version for live registrations, update that RPC function to accept the group-level eligibility declaration and insert the application without individual participant rows. Retrieve the current function definition in Supabase SQL Editor with:
+
+```sql
+SELECT pg_get_functiondef('public.submit_competition_application(jsonb)'::regprocedure);
+```
+
+Do not fabricate participant records. The Admin Dashboard has been changed to show the declared group size and age requirements rather than individual participant records.
