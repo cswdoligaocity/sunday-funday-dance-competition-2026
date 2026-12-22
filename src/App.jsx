@@ -64,7 +64,7 @@ V. FINAL PROVISIONS
 The organizers reserve the right to verify eligibility, interpret and implement these mechanics, and issue additional event instructions. The decision of the Board of Judges shall be final, subject to the rules and procedures established by the organizers.`
 const blankMember = () => ({ full_name:'', birth_date:'', city_municipality:'', barangay:'' })
 const blankRoster = () => Array.from({length:10}, blankMember)
-const initial = { category:'', team_name:'', representative_name:'', contact_number:'', email:'', city_municipality:'', barangay:'', participants:blankRoster(), eligibility_confirmed:false, privacy_acknowledged:false, guardian_consent:false, previous_champion:false, photo_video_consent:false }
+const initial = { category:'', team_name:'', representative_name:'', contact_number:'', email:'', city_municipality:'', barangay:'', participants:blankRoster(), eligibility_confirmed:false, privacy_acknowledged:false, guardian_consent:false, previous_champion:false, previous_champion_confirmed:false, photo_video_consent:false }
 const age = d => { if(!d)return ''; const b=new Date(d+'T00:00:00'),n=new Date(); let a=n.getFullYear()-b.getFullYear(); if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate()))a--; return a }
 const drive = s => /^https:\/\/(drive\.google\.com|docs\.google\.com)\//i.test(s.trim())
 
@@ -84,11 +84,40 @@ export default function App(){
  const ages=f.participants.map(x=>age(x.birth_date))
  const rosterOk=f.participants.length===totalMembers&&f.participants.every(x=>x.full_name&&x.birth_date&&x.city_municipality&&x.barangay)&&
  ages.every(x=>x>=7)&&ages.filter(x=>x>=7&&x<=12).length>=2
- const valid=[!!(f.category&&f.team_name&&f.representative_name&&f.contact_number&&f.email&&f.city_municipality&&f.barangay),rosterOk,f.eligibility_confirmed&&f.privacy_acknowledged&&f.guardian_consent&&!f.previous_champion][step]
- async function next(){E('');if(!valid){E(step===1?`Enter exactly ${totalMembers} members. All members must be at least 7 years old, and at least 2 members must be aged 7–12.`:'Please complete all required fields.');return}if(step<2){T(step+1);return}
- if(!supabase){E('Configure Supabase environment variables first.');return}
- Q(true);const payload={category:f.category,team_name:f.team_name,representative_name:f.representative_name,contact_number:f.contact_number,email:f.email,city_municipality:f.city_municipality,barangay:f.barangay,participants:f.participants,eligibility_confirmed:true,privacy_acknowledged:true,guardian_consent:true,previous_champion:false,photo_video_consent:f.photo_video_consent}
- const {data,error}=await supabase.rpc('submit_competition_application',{p_data:payload});Q(false);if(error)E(error.message);else{D(data.reference_number);S(initial);T(0)}
+ const valid=[!!(f.category&&f.team_name&&f.representative_name&&f.contact_number&&f.email&&f.city_municipality&&f.barangay),rosterOk,f.eligibility_confirmed&&f.privacy_acknowledged&&f.guardian_consent&&f.previous_champion_confirmed][step]
+ async function next(){
+ E('');
+ if(step===0){
+  const missing=[];
+  if(!f.category)missing.push('Competition Category');
+  if(!f.team_name.trim())missing.push('Group Name');
+  if(!f.representative_name.trim())missing.push('Group Leader’s Full Name');
+  if(!f.contact_number.trim())missing.push('Contact Number');
+  if(!f.email.trim())missing.push('Email Address');
+  if(!f.city_municipality)missing.push('City / Municipality');
+  if(!f.barangay)missing.push('Barangay');
+  if(missing.length){E('Please complete: '+missing.join(', ')+'.');return;}
+ }
+ if(step===1&&!rosterOk){E('Please complete all 10 members. Each member needs a complete name, date of birth, city/municipality, and barangay. All members must be at least 7 years old, and at least 2 must be aged 7–12.');return;}
+ if(step===2){
+  const missing=[];
+  if(!f.eligibility_confirmed)missing.push('eligibility confirmation');
+  if(!f.privacy_acknowledged)missing.push('Data Privacy Notice acknowledgment');
+  if(!f.guardian_consent)missing.push('parent/guardian permission confirmation');
+  if(!f.previous_champion_confirmed)missing.push('confirmation that the group has not previously won');
+  if(missing.length){E('Please check the following required confirmations: '+missing.join('; ')+'.');return;}
+ }
+ if(step<2){T(step+1);return;}
+ if(!supabase){E('Registration service is not configured. Please contact the organizers.');return;}
+ Q(true);
+ const payload={category:f.category,team_name:f.team_name,representative_name:f.representative_name,contact_number:f.contact_number,email:f.email,city_municipality:f.city_municipality,barangay:f.barangay,participants:f.participants,eligibility_confirmed:true,privacy_acknowledged:true,guardian_consent:true,previous_champion:false,photo_video_consent:f.photo_video_consent};
+ try{
+  const {data,error}=await supabase.rpc('submit_competition_application',{p_data:payload});
+  if(error)E('Registration could not be submitted: '+error.message);
+  else if(!data?.reference_number)E('The server received the request but did not return a registration reference. Please contact the organizers before submitting again.');
+  else{D(data.reference_number);S(initial);T(0);}
+ }catch(ex){E('Unable to connect to the registration service. Please check your internet connection and try again.');}
+ finally{Q(false);}
  }
  const names=['Group Information','Participant Roster','Review & Consent'], icons=[Building2,Users,ShieldCheck]
  if(route==='#admin') return <Admin/>
@@ -99,7 +128,7 @@ export default function App(){
  <h3>{names[step]}</h3>
  {step===0&&<div className="fields"><label>Competition Category *<select value={f.category} onChange={e=>{set('category',e.target.value);set('participants',blankRoster(e.target.value))}}><option value="">Choose category</option>{categories.map(x=><option key={x}>{x}</option>)}</select></label><label>Group Name *<input value={f.team_name} onChange={e=>set('team_name',e.target.value)}/></label><label>Group Leader's Full Name *<input value={f.representative_name} onChange={e=>set('representative_name',e.target.value)}/></label><div className="two"><label>Contact Number *<input value={f.contact_number} onChange={e=>set('contact_number',e.target.value)}/></label><label>Email Address *<input type="email" value={f.email} onChange={e=>set('email',e.target.value)}/></label></div><div className="two"><label>City / Municipality *{selectLocal(f.city_municipality,v=>S(p=>({...p,city_municipality:v,barangay:''})))}</label><label>Barangay *{selectBr(f.city_municipality,f.barangay,v=>set('barangay',v))}</label></div></div>}
  {step===1&&<div className="fields"><p className="note">{totalMembers} members are required. Age is calculated from each date of birth.</p>{f.participants.map((m,i)=><article className="member" key={i}><div className="membertitle"><b>MEMBER {i+1}</b></div><label>Complete Name *<input value={m.full_name} onChange={e=>member(i,'full_name',e.target.value)}/></label><div className="two"><label>Date of Birth *<input type="date" value={m.birth_date} onChange={e=>member(i,'birth_date',e.target.value)}/></label><label>Age<output>{m.birth_date?`${age(m.birth_date)} years old`:'Auto-calculated'}</output></label></div><div className="two"><label>City / Municipality *{selectLocal(m.city_municipality,v=>member(i,'city_municipality',v))}</label><label>Barangay *{selectBr(m.city_municipality,m.barangay,v=>member(i,'barangay',v))}</label></div></article>)}<p className="note">Exactly 10 members are required. Every member must be at least 7 years old, and at least 2 members must be aged 7–12. The remaining members may also be 7 years old or older; there is no upper age limit.</p></div>}
- {step===2&&<div className="fields"><div className="review"><b>{f.team_name}</b><p>{f.category} · {f.participants.length} participants</p><p>Group Leader: {f.representative_name}</p><p>{f.email} · {f.contact_number}</p></div><label className="check"><input type="checkbox" checked={f.eligibility_confirmed} onChange={e=>set('eligibility_confirmed',e.target.checked)}/> I confirm the information is accurate and our group meets the competition requirements.</label><label className="check"><input type="checkbox" checked={f.privacy_acknowledged} onChange={e=>set('privacy_acknowledged',e.target.checked)}/> I have read and understood the Data Privacy Notice.</label><label className="check"><input type="checkbox" checked={f.guardian_consent} onChange={e=>set('guardian_consent',e.target.checked)}/> I confirm parent/guardian permission has been secured for all minor participants.</label><label className="check"><input type="checkbox" checked={f.previous_champion} onChange={e=>set('previous_champion',e.target.checked)}/> Our group previously won or became champion in a Sunday Funday Dance Competition.</label><b>Optional photo/video promotional consent</b><label className="check"><input type="checkbox" checked={f.photo_video_consent} onChange={e=>set('photo_video_consent',e.target.checked)}/> I agree to the use of event photos/videos for official documentation and information dissemination.</label></div>}
+ {step===2&&<div className="fields"><div className="review"><b>{f.team_name}</b><p>{f.category} · {f.participants.length} participants</p><p>Group Leader: {f.representative_name}</p><p>{f.email} · {f.contact_number}</p></div><label className="check"><input type="checkbox" checked={f.eligibility_confirmed} onChange={e=>set('eligibility_confirmed',e.target.checked)}/> I confirm the information is accurate and our group meets the competition requirements.</label><label className="check"><input type="checkbox" checked={f.privacy_acknowledged} onChange={e=>set('privacy_acknowledged',e.target.checked)}/> I have read and understood the Data Privacy Notice.</label><label className="check"><input type="checkbox" checked={f.guardian_consent} onChange={e=>set('guardian_consent',e.target.checked)}/> I confirm parent/guardian permission has been secured for all minor participants.</label><label className="check"><input type="checkbox" checked={f.previous_champion_confirmed} onChange={e=>set('previous_champion_confirmed',e.target.checked)}/> I confirm that our group has NOT previously won or become champion in a Sunday Funday Dance Competition.</label><b>Optional photo/video promotional consent</b><label className="check"><input type="checkbox" checked={f.photo_video_consent} onChange={e=>set('photo_video_consent',e.target.checked)}/> I agree to the use of event photos/videos for official documentation and information dissemination.</label></div>}
  {err&&<p className="error">{err}</p>}<div className="actions">{step>0&&<button className="back" onClick={()=>{E('');T(step-1)}}><ChevronLeft size={16}/> Back</button>}<button className="next" onClick={next} disabled={busy}>{busy?'Submitting…':step===2?'Submit Registration':'Continue'}{step!==2&&<ChevronRight size={16}/>}</button></div><small className="foot">Fields marked * are required. Registration is subject to screening and confirmation.</small></section>}</main><footer>© 2026 City Government of Ligao</footer>
  </div>
 }
