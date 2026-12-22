@@ -1,0 +1,10 @@
+SUNDAY FUNDAY 2026 — GROUP-ONLY REGISTRATION BACKEND FIX
+
+1. Deploy this project to your existing GitHub repository.
+2. In Supabase, open SQL Editor and run the complete file:
+   supabase/group-only-registration-function.sql
+3. This updates submit_competition_application(jsonb) to accept only Hip-Hop and TikTok Mashup, exactly 10 declared members, minimum age 7, and at least 2 members aged 7–12.
+4. It no longer requires individual participant details or an audition video link, and it does not insert rows into public.participants.
+5. Test with a new registration and confirm that a reference number is displayed.
+
+Note: Eligibility is based on the group's declaration in the form; individual ages are not collected or independently verified by this group-only form. Existing application and participant records are not deleted.

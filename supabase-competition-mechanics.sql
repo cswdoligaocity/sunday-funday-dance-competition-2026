@@ -90,3 +90,6 @@ The organizers reserve the right to verify eligibility, interpret and implement 
 $mechanics$)
 on conflict (id) do update
 set content = excluded.content, updated_at = now();
+
+
+-- Group-only registration RPC update is in supabase/group-only-registration-function.sql
